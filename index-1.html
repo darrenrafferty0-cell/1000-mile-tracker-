@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1000 Mile Challenge Tracker</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/recharts/umd/Recharts.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" />
+</head>
+<body class="bg-gray-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+    function App() {
+      const [entries, setEntries] = useState(() => {
+        const saved = localStorage.getItem("mileEntries");
+        return saved ? JSON.parse(saved) : [];
+      });
+
+      const [person, setPerson] = useState("Darren");
+      const [miles, setMiles] = useState(0);
+
+      useEffect(() => {
+        localStorage.setItem("mileEntries", JSON.stringify(entries));
+      }, [entries]);
+
+      const addEntry = () => {
+        if (!miles) return;
+        setEntries([...entries, { id: Date.now(), person, miles: Number(miles), date: new Date().toISOString() }]);
+        setMiles(0);
+      };
+
+      const totalDarren = entries.filter(e => e.person === "Darren").reduce((a, b) => a + b.miles, 0);
+      const totalWife = entries.filter(e => e.person === "Wife").reduce((a, b) => a + b.miles, 0);
+      const total = totalDarren + totalWife;
+
+      const monthly = Object.values(entries.reduce((acc, e) => {
+        const m = new Date(e.date).toLocaleString("default", { month: "short" });
+        acc[m] = acc[m] || { month: m, miles: 0 };
+        acc[m].miles += e.miles;
+        return acc;
+      }, {}));
+
+      const pieData = [
+        { name: "Darren", value: totalDarren },
+        { name: "Wife", value: totalWife }
+      ];
+
+      return (
+        <div className="p-6 max-w-3xl mx-auto space-y-6">
+          <h1 className="text-3xl font-bold text-center">1000 Mile Challenge Tracker</h1>
+
+          <div className="bg-white p-4 rounded-xl shadow space-y-3">
+            <select value={person} onChange={e => setPerson(e.target.value)} className="p-2 rounded border w-full">
+              <option value="Darren">Darren</option>
+              <option value="Wife">Wife</option>
+            </select>
+
+            <input type="number" placeholder="Miles walked" value={miles}
+                   onChange={e => setMiles(e.target.value)}
+                   className="p-2 border rounded w-full" />
+
+            <button onClick={addEntry} className="bg-blue-500 text-white p-2 rounded w-full font-semibold">
+              Add Entry
+            </button>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl shadow">
+            <h2 className="font-bold text-xl mb-2">Progress</h2>
+            <p>Darren: {totalDarren} miles</p>
+            <p>Wife: {totalWife} miles</p>
+            <p className="font-bold mt-2">Combined: {total} / 1000 miles</p>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl shadow space-y-8">
+            <h2 className="font-bold text-xl">Charts</h2>
+
+            <h3 className="font-semibold">Monthly Miles</h3>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={monthly}>
+                <XAxis dataKey="month" /><YAxis /><Tooltip /><Legend />
+                <Bar dataKey="miles" />
+              </BarChart>
+            </ResponsiveContainer>
+
+            <h3 className="font-semibold">Share by Person</h3>
+            <ResponsiveContainer width="100%" height={200}>
+              <PieChart>
+                <Pie data={pieData} dataKey="value" nameKey="name" outerRadius={80}>
+                  {pieData.map((_, i) => (<Cell key={i} />))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+
+          <button
+            onClick={() => {
+              const csv = ["person,miles,date", ...entries.map(e => `${e.person},${e.miles},${e.date}`)].join("\n");
+              const blob = new Blob([csv], { type: "text/csv" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "miles.csv";
+              a.click();
+            }}
+            className="bg-green-600 text-white p-2 w-full rounded font-semibold"
+          >Export CSV</button>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
